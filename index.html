@@ -1,0 +1,1407 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>3D 웹 젠가 - 파티 에디션 (Mobile & Physics Optimized)</title>
+
+    <!-- 구글 폰트 로드 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Dongle:wght@300;400;700&family=Nanum+Gothic:wght@400;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        /* 모바일 환경 스크롤 방지 및 터치 최적화 */
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #ffe4e1;
+            font-family: 'Nanum Gothic', sans-serif;
+            user-select: none;
+            touch-action: none;
+            overscroll-behavior: none;
+        }
+
+        #game-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        /* UI 레이어 */
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #5d4037;
+            pointer-events: auto;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 15px 20px;
+            border-radius: 20px;
+            border: 3px solid #ffab91;
+            width: 300px;
+            max-width: calc(100vw - 40px); /* 모바일 대응 폭 */
+            z-index: 40; /* [수정] 리셋 버튼(20)보다 항상 위에 위치하도록 상향 */
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            overflow: hidden;
+        }
+
+            #ui-layer.minimized {
+                width: 50px;
+                height: 50px;
+                padding: 0;
+                border-radius: 50%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                border: 3px solid #ff7043;
+                background: #fff;
+            }
+
+                #ui-layer.minimized .ui-content {
+                    display: none;
+                }
+
+            #ui-layer .minimized-icon {
+                display: none;
+                font-size: 1.5rem;
+            }
+
+            #ui-layer.minimized .minimized-icon {
+                display: block;
+            }
+
+        #toggle-ui-btn {
+            position: absolute;
+            top: 10px;
+            right: 15px;
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            color: #ff7043;
+            cursor: pointer;
+            font-weight: bold;
+            padding: 0;
+            line-height: 1;
+        }
+
+        #ui-layer.minimized #toggle-ui-btn {
+            display: none;
+        }
+
+        h1 {
+            margin: 0 0 5px 0;
+            font-family: 'Dongle', sans-serif;
+            font-size: 3.5rem;
+            color: #ff5722;
+            text-shadow: 2px 2px 0 #fff;
+            line-height: 0.8;
+            letter-spacing: 1px;
+            text-align: center;
+        }
+
+        /* 마우스 가이드 컨테이너 */
+        .mouse-guide-container {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            margin: 5px 0 10px 0;
+            background: #fff8e1;
+            border-radius: 15px;
+            padding: 15px 0 5px 0;
+        }
+
+            .mouse-guide-container svg {
+                max-width: 100%;
+                height: auto;
+            }
+
+        .key-badge {
+            background: #fff;
+            color: #d84315;
+            padding: 2px 8px;
+            border-radius: 6px;
+            border: 2px solid #ffccbc;
+            font-size: 0.8em;
+            font-weight: 800;
+            display: inline-block;
+        }
+
+        .info-text {
+            text-align: center;
+            margin-bottom: 5px;
+            font-size: 0.95em;
+            font-weight: 700;
+            color: #5d4037;
+        }
+
+        .mobile-info-text {
+            text-align: center;
+            margin-top: 10px;
+            font-size: 0.85em;
+            font-weight: 700;
+            color: #1565c0;
+            background: #e3f2fd;
+            padding: 8px;
+            border-radius: 10px;
+        }
+
+        /* 스코어보드 (상단 중앙 고정) */
+        #top-score-container {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            z-index: 20;
+            pointer-events: none;
+        }
+
+        #score-label {
+            font-family: 'Dongle', sans-serif;
+            font-size: 2.5rem;
+            color: #8d6e63;
+            line-height: 0.8;
+            text-shadow: 1px 1px 0 rgba(255,255,255,0.8);
+        }
+
+        #score-value {
+            font-family: 'Dongle', sans-serif;
+            font-size: 5rem;
+            font-weight: 700;
+            color: #ff5722;
+            line-height: 0.8;
+            text-shadow: 2px 2px 0 #fff, 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        /* 버튼 공통 */
+        .btn-common {
+            pointer-events: auto;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            font-family: 'Nanum Gothic', sans-serif;
+            font-weight: 800;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+
+            .btn-common:hover {
+                transform: translateY(-3px);
+                box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+            }
+
+            .btn-common:active {
+                transform: scale(0.95);
+            }
+
+        #reset-btn {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 10px 20px;
+            font-size: 1rem;
+            background: linear-gradient(45deg, #ff7043, #ff5722);
+            color: white;
+            z-index: 20; /* [수정] 겹침 시 우선순위 하향 조정 */
+        }
+
+        /* 블록 찾기 버튼 (하단 중앙) */
+        #find-block-btn {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 15px 40px;
+            font-size: 1.2rem;
+            background: linear-gradient(45deg, #42a5f5, #1976d2);
+            color: white;
+            z-index: 20;
+            border: 3px solid white;
+        }
+
+        /* 회전 버튼 (상단 중앙, 스코어 아래) */
+        #rotate-btn {
+            position: absolute;
+            top: 190px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 65px;
+            height: 65px;
+            border-radius: 50%;
+            border: 4px solid #fff;
+            background: linear-gradient(135deg, #66bb6a, #43a047);
+            color: white;
+            font-size: 1.8rem;
+            cursor: pointer;
+            pointer-events: auto;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 8px 25px rgba(76, 175, 80, 0.4);
+            z-index: 15;
+            transition: all 0.2s;
+        }
+
+            #rotate-btn:hover {
+                transform: translateX(-50%) scale(1.1);
+            }
+
+            #rotate-btn:active {
+                transform: translateX(-50%) scale(0.95);
+            }
+
+            #rotate-btn.visible {
+                display: flex;
+                animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            }
+
+        #phase-message {
+            position: absolute;
+            top: 115px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-family: 'Dongle', sans-serif;
+            font-size: 3.5rem;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            background: rgba(255, 87, 34, 0.9);
+            padding: 5px 60px;
+            border-radius: 60px;
+            box-shadow: 0 10px 30px rgba(255, 87, 34, 0.3);
+            z-index: 5;
+            white-space: nowrap;
+            line-height: 0.9;
+        }
+
+            #phase-message.visible {
+                opacity: 1;
+            }
+
+        #game-over-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(255, 245, 238, 0.95);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 50; /* [수정] 게임 오버 화면이 모든 UI를 덮도록 최상단으로 상향 */
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+
+            #game-over-overlay.visible {
+                opacity: 1;
+            }
+
+        .go-title {
+            font-family: 'Dongle', sans-serif;
+            font-size: 9rem;
+            line-height: 0.7;
+            color: #d84315;
+            margin-bottom: 10px;
+            text-shadow: 4px 4px 0 #ffccbc;
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        .go-reason {
+            font-size: 1.4rem;
+            color: #5d4037;
+            margin-bottom: 20px;
+            font-weight: 800;
+            text-align: center;
+        }
+
+        .go-score {
+            font-family: 'Dongle', sans-serif;
+            font-size: 5rem;
+            color: #bf360c;
+            margin-bottom: 40px;
+            line-height: 0.8;
+        }
+
+        .go-btn {
+            padding: 15px 50px;
+            font-size: 1.3rem;
+            background: linear-gradient(45deg, #ff7043, #d84315);
+            color: white;
+        }
+
+        .float-msg {
+            position: absolute;
+            font-family: 'Dongle', sans-serif;
+            font-size: 3.5rem;
+            pointer-events: none;
+            animation: floatUp 1s ease-out forwards;
+            text-shadow: 2px 2px 0 rgba(255,255,255,1);
+            z-index: 15;
+            white-space: nowrap;
+            line-height: 0.8;
+        }
+
+        .msg-success {
+            color: #2e7d32;
+        }
+
+        .msg-warn {
+            color: #c62828;
+            font-size: 3rem;
+        }
+
+        @keyframes floatUp {
+            0% {
+                transform: translateY(0) scale(1);
+                opacity: 1;
+            }
+
+            100% {
+                transform: translateY(-80px) scale(1.1);
+                opacity: 0;
+            }
+        }
+
+        @keyframes popIn {
+            from {
+                transform: translateX(-50%) scale(0);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateX(-50%) scale(1);
+                opacity: 1;
+            }
+        }
+
+        @keyframes shake {
+            10%, 90% {
+                transform: translate3d(-1px, 0, 0);
+            }
+
+            20%, 80% {
+                transform: translate3d(2px, 0, 0);
+            }
+
+            30%, 50%, 70% {
+                transform: translate3d(-4px, 0, 0);
+            }
+
+            40%, 60% {
+                transform: translate3d(4px, 0, 0);
+            }
+        }
+
+        #debug-info {
+            margin-top: 10px;
+            font-size: 0.85em;
+            color: #8d6e63;
+            text-align: center;
+            border-top: 1px dashed #ffab91;
+            padding-top: 10px;
+        }
+
+        /* [NEW] 모바일 반응형 UI 최적화 */
+        @media (max-width: 600px) {
+            #ui-layer:not(.minimized) {
+                top: 90px; /* 스코어 및 리셋 버튼 아래로 배치하여 겹침 100% 방지 */
+                left: 0;
+                right: 0;
+                margin: 0 auto;
+                width: calc(100vw - 40px);
+                max-width: none;
+            }
+
+            #ui-layer.minimized {
+                top: 15px;
+                left: 15px;
+            }
+
+            #reset-btn {
+                top: 15px;
+                right: 15px;
+                padding: 8px 16px;
+                font-size: 0.9rem;
+            }
+
+            #top-score-container {
+                top: 15px;
+            }
+
+            #score-label {
+                font-size: 1.8rem;
+            }
+
+            #score-value {
+                font-size: 3.5rem;
+            }
+
+            #rotate-btn {
+                top: auto;
+                bottom: 100px; /* 모바일에서는 조작하기 쉽게 아래쪽으로 이동 */
+                width: 60px;
+                height: 60px;
+                font-size: 1.5rem;
+            }
+
+            #phase-message {
+                top: auto;
+                bottom: 180px;
+                font-size: 2.5rem;
+                padding: 5px 30px;
+            }
+
+            #find-block-btn {
+                bottom: 20px;
+                padding: 12px 30px;
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+    <div id="game-container"></div>
+
+    <!-- 스코어판 (상단 중앙 고정) -->
+    <div id="top-score-container">
+        <div id="score-label">SCORE</div>
+        <div id="score-value">0</div>
+    </div>
+
+    <!-- 좌측 UI (설명창) -->
+    <div id="ui-layer">
+        <button id="toggle-ui-btn" onclick="toggleUI()">−</button>
+        <div class="minimized-icon" onclick="toggleUI()">ℹ️</div>
+
+        <div class="ui-content">
+            <h1>🎉 젠가 파티</h1>
+
+            <!-- 마우스 가이드 SVG -->
+            <div class="mouse-guide-container">
+                <svg width="260" height="120" viewBox="0 0 260 120" style="overflow: visible;">
+                    <defs>
+                        <marker id="arrow-head-orange" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto">
+                            <path d="M0,0 L0,6 L6,3 z" fill="#ff7043" />
+                        </marker>
+                        <marker id="arrow-head-green" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto">
+                            <path d="M0,0 L0,6 L6,3 z" fill="#66bb6a" />
+                        </marker>
+                        <marker id="arrow-head-blue" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto">
+                            <path d="M0,0 L0,6 L6,3 z" fill="#1e88e5" />
+                        </marker>
+                    </defs>
+
+                    <g transform="translate(100, 30)">
+                        <rect x="0" y="0" width="60" height="90" rx="20" fill="white" stroke="#5d4037" stroke-width="2" />
+                        <path d="M 1 35 L 1 20 Q 1 1 20 1 L 29 1 L 29 35 Z" fill="#ffccbc" />
+                        <path d="M 31 35 L 31 1 L 40 1 Q 59 1 59 20 L 59 35 Z" fill="#c8e6c9" />
+                        <rect x="26" y="5" width="8" height="20" rx="4" fill="#bbdefb" stroke="#5d4037" stroke-width="1" />
+                        <line x1="0" y1="35" x2="60" y2="35" stroke="#5d4037" stroke-width="1" />
+                        <line x1="30" y1="1" x2="30" y2="35" stroke="#5d4037" stroke-width="1" />
+                    </g>
+
+                    <text x="130" y="10" font-family="'Nanum Gothic'" font-size="12" font-weight="bold" fill="#1565c0" text-anchor="middle">시점 이동 (휠)</text>
+                    <path d="M 130 15 L 130 25" stroke="#1e88e5" stroke-width="2" marker-end="url(#arrow-head-blue)" />
+
+                    <text x="5" y="65" font-family="'Nanum Gothic'" font-size="12" font-weight="bold" fill="#d84315">블록 빼기</text>
+                    <path d="M 60 60 L 90 60" stroke="#ff7043" stroke-width="2" marker-end="url(#arrow-head-orange)" />
+
+                    <text x="255" y="65" font-family="'Nanum Gothic'" font-size="12" font-weight="bold" fill="#2e7d32" text-anchor="end">시점 회전</text>
+                    <path d="M 200 60 L 170 60" stroke="#66bb6a" stroke-width="2" marker-end="url(#arrow-head-green)" />
+                </svg>
+            </div>
+
+            <div class="mobile-info-text">
+                📱 <b>모바일/태블릿:</b> 터치 드래그(블록 빼기) <br> 빈 화면 스와이프(회전) / 두 손가락(이동)
+            </div>
+
+            <div class="info-text" style="margin-top:15px;">🏗️ 다시 쌓기: 타이밍 맞춰 클릭!</div>
+            <div class="info-text" style="color: #d84315;">🛑 <span class="key-badge">ESC</span> / <span class="key-badge">Space</span> : 잡기 취소</div>
+
+            <div id="debug-info">상태: <span id="status-text" style="color: #ff5722;">대기 중</span></div>
+        </div>
+    </div>
+
+    <div id="phase-message">클릭해서 쌓으세요!</div>
+
+    <button id="reset-btn" class="btn-common" onclick="resetGame()">🔄 리셋</button>
+
+    <!-- 블록 찾기 버튼 (하단 중앙) -->
+    <button id="find-block-btn" class="btn-common" onclick="findLostBlock()">🕵️ 블록 찾기</button>
+
+    <!-- 회전 버튼 (상단 중앙) -->
+    <button id="rotate-btn" onclick="toggleStackingRotation()">🔄</button>
+
+    <div id="game-over-overlay">
+        <div class="go-title">와르르!</div>
+        <div class="go-reason" id="go-reason">조심 좀 하지 그랬어요...</div>
+        <div class="go-score">최종 점수: <span id="final-score">0</span></div>
+        <button class="go-btn btn-common" onclick="resetGame()">다시 도전하기</button>
+    </div>
+
+    <script>
+        // --- 전역 변수 ---
+        let scene, camera, renderer, world;
+        let controls;
+        let meshes = [], bodies = [];
+        let raycaster = new THREE.Raycaster();
+        let mouse = new THREE.Vector2();
+
+        const _vec3 = new THREE.Vector3();
+        const _cannonVec3 = new CANNON.Vec3();
+
+        const GROUP_BLOCK = 1;
+        const GROUP_DRAG = 2;
+
+        const GameState = {
+            IDLE: 'idle',
+            DRAGGING: 'dragging',
+            STACKING: 'stacking',
+            DROPPING: 'dropping',
+            GAMEOVER: 'gameover'
+        };
+        let currentState = GameState.IDLE;
+
+        // 인터랙션
+        let dragConstraint = null;
+        let dragBody = null;
+        let dragPlane = null;
+        let currentDragBlockBody = null;
+        let currentDragMesh = null;
+        let currentHoverMesh = null;
+        let dragLocalPoint = new CANNON.Vec3();
+
+        // 게임 상태
+        let score = 0;
+        let currentTopLayer = 0;
+        let blocksInTopLayer = 0;
+        let gameStartTime = 0;
+        let activeBlockId = null;
+        let isStackingRotated = false;
+
+        // 시각적 요소
+        let mouseHelper = null;
+        let arrowHelper = null;
+        let selectedBlockOutline = null;
+        let grabBlockHighlight = null;
+        let dropShadowHelper = null;
+
+        const BLOCK_MASS = 20;
+        const BLOCK_WIDTH = 2.5;
+        const BLOCK_HEIGHT = 1.5;
+        const BLOCK_DEPTH = 7.5;
+        const INITIAL_LAYERS = 12;
+
+        let normalMaterial, slipperyMaterial;
+
+        // UI 토글
+        function toggleUI() {
+            const ui = document.getElementById('ui-layer');
+            const btn = document.getElementById('toggle-ui-btn');
+            if (ui.classList.contains('minimized')) {
+                ui.classList.remove('minimized');
+                btn.innerText = '−';
+            } else {
+                ui.classList.add('minimized');
+                btn.innerText = '+';
+            }
+        }
+
+        function updateStatusText(text) {
+            document.getElementById('status-text').innerText = text;
+        }
+
+        function init() {
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xFFE4E1);
+            scene.fog = new THREE.Fog(0xFFE4E1, 40, 120);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(35, 35, 35);
+            camera.lookAt(0, 5, 0);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            document.getElementById('game-container').appendChild(renderer.domElement);
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(20, 50, 20);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            scene.add(dirLight);
+
+            // Physics
+            world = new CANNON.World();
+            world.gravity.set(0, -20, 0);
+            world.broadphase = new CANNON.SAPBroadphase(world);
+            world.solver.iterations = 100;
+            world.solver.tolerance = 0.001;
+
+            world.allowSleep = true;
+
+            normalMaterial = new CANNON.Material("normal");
+            slipperyMaterial = new CANNON.Material("slippery");
+
+            const normalContact = new CANNON.ContactMaterial(normalMaterial, normalMaterial, {
+                friction: 0.4, restitution: 0.0,
+                contactEquationStiffness: 1e7,
+                contactEquationRelaxation: 5
+            });
+            const slipperyContact = new CANNON.ContactMaterial(slipperyMaterial, normalMaterial, {
+                friction: 0.0, restitution: 0.0,
+                contactEquationStiffness: 1e7, contactEquationRelaxation: 5
+            });
+
+            world.addContactMaterial(normalContact);
+            world.addContactMaterial(slipperyContact);
+
+            createPartyGround(normalMaterial);
+            createTower(normalMaterial);
+
+            // 드래그 평면
+            const planeGeo = new THREE.PlaneGeometry(10000, 10000);
+            const planeMat = new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide });
+            dragPlane = new THREE.Mesh(planeGeo, planeMat);
+            scene.add(dragPlane);
+
+            // 마우스 포인트
+            const sphereGeo = new THREE.SphereGeometry(0.2, 8, 8);
+            const sphereMat = new THREE.MeshBasicMaterial({ color: 0x00b0ff });
+            mouseHelper = new THREE.Mesh(sphereGeo, sphereMat);
+            scene.add(mouseHelper);
+
+            // 리얼한 화살표
+            arrowHelper = new THREE.ArrowHelper(new THREE.Vector3(0,1,0), new THREE.Vector3(0,0,0), 1, 0xffeb3b);
+            arrowHelper.visible = false;
+            arrowHelper.line.material.depthTest = false;
+            arrowHelper.cone.material.depthTest = false;
+            arrowHelper.renderOrder = 999;
+            scene.add(arrowHelper);
+
+            // 호버 아웃라인
+            const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+            const boxEdges = new THREE.EdgesGeometry(boxGeo);
+            selectedBlockOutline = new THREE.LineSegments(boxEdges, new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 }));
+            selectedBlockOutline.visible = false;
+            scene.add(selectedBlockOutline);
+
+            // 잡기 강조 튜브형 아웃라인
+            grabBlockHighlight = createThickBoxFrame(1.05, 1.05, 1.05, 0.03, 0xff0000);
+            grabBlockHighlight.visible = false;
+            scene.add(grabBlockHighlight);
+
+            const shadowGeo = new THREE.PlaneGeometry(1, 1);
+            const shadowMat = new THREE.MeshBasicMaterial({
+                color: 0x333333, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthTest: true
+            });
+            dropShadowHelper = new THREE.Mesh(shadowGeo, shadowMat);
+            dropShadowHelper.rotation.x = -Math.PI / 2;
+            dropShadowHelper.visible = false;
+            scene.add(dropShadowHelper);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE };
+
+            window.addEventListener('resize', onResize);
+            renderer.domElement.addEventListener('pointerdown', onPointerDown);
+            window.addEventListener('pointermove', onPointerMove);
+            window.addEventListener('pointerup', onPointerUp);
+            window.addEventListener('keydown', onKeyDown);
+
+            // [NEW] 화면 로드 시 폰이 작으면 UI 창을 기본적으로 접어줌
+            if (window.innerWidth <= 600) {
+                document.getElementById('ui-layer').classList.add('minimized');
+                document.getElementById('toggle-ui-btn').innerText = '+';
+            }
+
+            gameStartTime = performance.now();
+            updateStatusText("블록을 선택하세요");
+            animate();
+        }
+
+        // 두꺼운 박스 프레임 생성 함수
+        function createThickBoxFrame(width, height, depth, thickness, color) {
+            const group = new THREE.Group();
+            const mat = new THREE.MeshBasicMaterial({ color: color });
+
+            const makeEdge = (x, y, z, rx, ry, rz, len) => {
+                const geo = new THREE.CylinderGeometry(thickness, thickness, len, 8);
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.position.set(x, y, z);
+                mesh.rotation.set(rx, ry, rz);
+                return mesh;
+            };
+
+            const hw = width/2, hh = height/2, hd = depth/2;
+
+            group.add(makeEdge(0, hh, hd, 0, 0, Math.PI/2, width));
+            group.add(makeEdge(0, -hh, hd, 0, 0, Math.PI/2, width));
+            group.add(makeEdge(0, hh, -hd, 0, 0, Math.PI/2, width));
+            group.add(makeEdge(0, -hh, -hd, 0, 0, Math.PI/2, width));
+
+            group.add(makeEdge(hw, 0, hd, 0, 0, 0, height));
+            group.add(makeEdge(-hw, 0, hd, 0, 0, 0, height));
+            group.add(makeEdge(hw, 0, -hd, 0, 0, 0, height));
+            group.add(makeEdge(-hw, 0, -hd, 0, 0, 0, height));
+
+            group.add(makeEdge(hw, hh, 0, Math.PI/2, 0, 0, depth));
+            group.add(makeEdge(-hw, hh, 0, Math.PI/2, 0, 0, depth));
+            group.add(makeEdge(hw, -hh, 0, Math.PI/2, 0, 0, depth));
+            group.add(makeEdge(-hw, -hh, 0, Math.PI/2, 0, 0, depth));
+
+            return group;
+        }
+
+        function createPartyGround(mat) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256; canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 256, 256);
+            ctx.fillStyle = '#ffe0b2';
+            const size = 32;
+            for(let y=0; y<256; y+=size) {
+                for(let x=0; x<256; x+=size) {
+                    if ((x/size + y/size) % 2 === 0) ctx.fillRect(x, y, size, size);
+                }
+            }
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
+            texture.repeat.set(16, 16);
+
+            const mesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(200, 200),
+                new THREE.MeshStandardMaterial({ map: texture, roughness: 0.8 })
+            );
+            mesh.rotation.x = -Math.PI / 2;
+            mesh.receiveShadow = true;
+            scene.add(mesh);
+
+            const body = new CANNON.Body({ mass: 0, material: mat, collisionFilterGroup: GROUP_BLOCK, collisionFilterMask: GROUP_BLOCK });
+            body.addShape(new CANNON.Plane());
+            body.quaternion.setFromAxisAngle(new CANNON.Vec3(1,0,0), -Math.PI/2);
+            world.addBody(body);
+        }
+
+        function createTower(mat) {
+            meshes.forEach(m => scene.remove(m));
+            bodies.forEach(b => world.remove(b));
+            meshes = []; bodies = [];
+
+            score = 0;
+            currentState = GameState.IDLE;
+            currentTopLayer = INITIAL_LAYERS;
+            blocksInTopLayer = 0;
+            activeBlockId = null;
+            isStackingRotated = false;
+
+            document.getElementById('score-value').innerText = score;
+            document.getElementById('game-over-overlay').classList.remove('visible');
+            document.getElementById('rotate-btn').classList.remove('visible');
+            setTimeout(() => document.getElementById('game-over-overlay').style.display = 'none', 500);
+
+            const colors = [0xe53935, 0x1e88e5, 0xfdd835, 0x43a047, 0x8e24aa, 0xf4511e];
+
+            for(let i=0; i<INITIAL_LAYERS; i++) {
+                for(let j=0; j<3; j++) {
+                    createBlock(i, j, colors, mat);
+                }
+            }
+            gameStartTime = performance.now();
+            updateStatusText("블록을 선택하세요");
+        }
+
+        function createBlock(layer, index, colors, mat) {
+            const even = layer % 2 === 0;
+            const x = even ? (index-1)*BLOCK_WIDTH : 0;
+            const y = (layer+0.5)*BLOCK_HEIGHT + layer * 0.01;
+            const z = even ? 0 : (index-1)*BLOCK_WIDTH;
+            const w = even ? BLOCK_WIDTH : BLOCK_DEPTH;
+            const d = even ? BLOCK_DEPTH : BLOCK_WIDTH;
+
+            const geo = new THREE.BoxGeometry(w, BLOCK_HEIGHT, d);
+            const color = colors ? colors[(layer+index)%colors.length] : 0xeeeeee;
+            const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: color, roughness: 0.4, metalness: 0.1 }));
+            mesh.position.set(x, y, z);
+            mesh.castShadow = true; mesh.receiveShadow = true;
+
+            const edges = new THREE.LineSegments(
+                new THREE.EdgesGeometry(geo),
+                new THREE.LineBasicMaterial({ color: 0x222222, opacity: 0.3, transparent: true })
+            );
+            mesh.add(edges);
+            scene.add(mesh);
+            meshes.push(mesh);
+
+            const shape = new CANNON.Box(new CANNON.Vec3((w/2)*0.98, BLOCK_HEIGHT/2, (d/2)*0.98));
+            const body = new CANNON.Body({
+                mass: BLOCK_MASS,
+                material: mat,
+                collisionFilterGroup: GROUP_BLOCK,
+                collisionFilterMask: GROUP_BLOCK
+            });
+            body.addShape(shape);
+            body.position.set(x, y, z);
+
+            body.linearDamping = 0.4; body.angularDamping = 0.4;
+
+            body.allowSleep = true;
+            body.sleepSpeedLimit = 0.2;
+            body.sleepTimeLimit = 0.5;
+
+            body.id = bodies.length;
+
+            world.addBody(body);
+            bodies.push(body);
+            mesh.userData.body = body;
+            mesh.userData.isBlock = true;
+            mesh.userData.layer = layer;
+            mesh.userData.id = body.id;
+        }
+
+        function onKeyDown(event) {
+            if (currentState === GameState.DRAGGING) {
+                if (event.code === 'Escape' || event.code === 'Space') {
+                    cancelDrag(false);
+                }
+            }
+        }
+
+        window.findLostBlock = function() {
+            if (currentState === GameState.GAMEOVER) return;
+
+            if (currentState === GameState.DRAGGING && currentDragBlockBody) {
+                showFloatText(currentDragBlockBody.position, "블록 복구!", "success");
+                enterStackingMode(currentDragBlockBody);
+                cleanUpPhysicsDrag();
+                return;
+            }
+
+            if (activeBlockId !== null) {
+                const mesh = meshes.find(m => m.userData.id === activeBlockId);
+                if (mesh) {
+                    showFloatText(mesh.position, "블록 복구!", "success");
+                    enterStackingMode(mesh.userData.body);
+                    return;
+                }
+            }
+
+            for (let i = 0; i < bodies.length; i++) {
+                const b = bodies[i];
+                if (b.position.y > 0 && (Math.abs(b.position.x) > 30 || Math.abs(b.position.z) > 30)) {
+                    enterStackingMode(b);
+                    return;
+                }
+            }
+
+            showFloatText(new THREE.Vector3(0,10,0), "사라진 블록이 없어요", "warn");
+        }
+
+        function onPointerDown(event) {
+            if (currentState === GameState.GAMEOVER) return;
+            if (event.button !== 0 && event.pointerType === 'mouse') return;
+
+            renderer.domElement.setPointerCapture(event.pointerId);
+            updateMouse(event);
+
+            if (currentState === GameState.STACKING) {
+                dropStackingBlock();
+                return;
+            }
+
+            if (currentState === GameState.IDLE) {
+                raycaster.setFromCamera(mouse, camera);
+                const intersects = raycaster.intersectObjects(meshes);
+
+                if (intersects.length > 0) {
+                    const hit = intersects[0];
+                    const mesh = hit.object;
+                    const body = mesh.userData.body;
+
+                    if (activeBlockId !== null && activeBlockId !== mesh.userData.id) {
+                         showFloatText(hit.point, "선택한 블록만 움직일 수 있습니다!", "warn");
+                         return;
+                    }
+
+                    const topLayerIndex = (blocksInTopLayer > 0) ? currentTopLayer : (currentTopLayer - 1);
+                    if (mesh.userData.layer >= topLayerIndex) {
+                        showFloatText(hit.point, "맨 위층은 뺄 수 없습니다!", "warn");
+                        return;
+                    }
+
+                    currentState = GameState.DRAGGING;
+                    controls.enabled = false;
+
+                    bodies.forEach(b => b.wakeUp());
+
+                    currentDragBlockBody = body;
+                    currentDragMesh = mesh;
+                    activeBlockId = mesh.userData.id;
+
+                    body.material = slipperyMaterial;
+                    body.angularDamping = 0.9;
+
+                    mesh.material.emissive.setHex(0xff3333);
+
+                    grabBlockHighlight.visible = true;
+                    grabBlockHighlight.scale.copy(mesh.scale);
+
+                    selectedBlockOutline.visible = false;
+
+                    dragPlane.position.copy(hit.point);
+                    dragPlane.quaternion.copy(camera.quaternion);
+
+                    dragBody = new CANNON.Body({
+                        mass: 0,
+                        collisionFilterGroup: 0,
+                        collisionFilterMask: 0
+                    });
+                    dragBody.addShape(new CANNON.Sphere(0.1));
+                    dragBody.position.set(hit.point.x, hit.point.y, hit.point.z);
+                    world.addBody(dragBody);
+
+                    body.pointToLocalFrame(new CANNON.Vec3(hit.point.x, hit.point.y, hit.point.z), dragLocalPoint);
+
+                    dragConstraint = new CANNON.PointToPointConstraint(body, dragLocalPoint, dragBody, new CANNON.Vec3(0,0,0));
+                    world.addConstraint(dragConstraint);
+
+                    arrowHelper.visible = true;
+                    document.body.style.cursor = 'grabbing';
+                    updateStatusText("블록을 조심스럽게 빼내세요");
+                }
+            }
+        }
+
+        function onPointerMove(event) {
+            updateMouse(event);
+            raycaster.setFromCamera(mouse, camera);
+
+            if (currentState === GameState.DRAGGING && dragBody) {
+                const intersects = raycaster.intersectObject(dragPlane);
+                if (intersects.length > 0) {
+                    const point = intersects[0].point;
+                    dragBody.position.set(point.x, point.y, point.z);
+                    dragPlane.lookAt(camera.position);
+                    mouseHelper.position.copy(point);
+
+                    if (currentDragMesh) {
+                        grabBlockHighlight.position.copy(currentDragMesh.position);
+                        grabBlockHighlight.rotation.copy(currentDragMesh.rotation);
+                    }
+                }
+            } else if (currentState === GameState.IDLE) {
+                const intersects = raycaster.intersectObjects(meshes);
+
+                if (currentHoverMesh && (!intersects.length || currentHoverMesh !== intersects[0].object)) {
+                    currentHoverMesh.material.emissive.setHex(0x000000);
+                    currentHoverMesh = null;
+                }
+
+                if (intersects.length > 0 && currentState !== GameState.GAMEOVER) {
+                    const hit = intersects[0];
+                    const mesh = hit.object;
+
+                    const topLayerIndex = (blocksInTopLayer > 0) ? currentTopLayer : (currentTopLayer - 1);
+
+                    let isLocked = false;
+                    if (activeBlockId !== null && activeBlockId !== mesh.userData.id) isLocked = true;
+
+                    if (mesh.userData.layer >= topLayerIndex || isLocked) {
+                        document.body.style.cursor = 'not-allowed';
+                        selectedBlockOutline.material.color.setHex(0xff1744);
+                    } else {
+                        document.body.style.cursor = 'grab';
+                        selectedBlockOutline.material.color.setHex(0x00e676);
+
+                        if (currentHoverMesh !== mesh) {
+                            mesh.material.emissive.setHex(0x666666);
+                            currentHoverMesh = mesh;
+                        }
+                    }
+
+                    mouseHelper.position.copy(hit.point);
+                    selectedBlockOutline.visible = true;
+                    selectedBlockOutline.scale.copy(mesh.scale);
+                    selectedBlockOutline.position.copy(mesh.position);
+                    selectedBlockOutline.rotation.copy(mesh.rotation);
+                    selectedBlockOutline.scale.set(1,1,1);
+                } else {
+                    document.body.style.cursor = 'default';
+                    selectedBlockOutline.visible = false;
+                }
+            }
+        }
+
+        function onPointerUp(event) {
+            if (currentState !== GameState.DRAGGING) return;
+            if (event && event.pointerId) renderer.domElement.releasePointerCapture(event.pointerId);
+
+            if (currentDragBlockBody) {
+                const b = currentDragBlockBody;
+                const distSq = b.position.x*b.position.x + b.position.z*b.position.z;
+                if (distSq > 64) {
+                    enterStackingMode(b);
+                    cleanUpPhysicsDrag();
+                } else {
+                    cancelDrag(false);
+                }
+            } else {
+                cancelDrag(true);
+            }
+        }
+
+        function cleanUpPhysicsDrag() {
+            if (dragConstraint) { world.removeConstraint(dragConstraint); dragConstraint = null; }
+            if (dragBody) { world.removeBody(dragBody); dragBody = null; }
+            arrowHelper.visible = false;
+            grabBlockHighlight.visible = false;
+        }
+
+        function cancelDrag(fullReset = true) {
+            if (currentDragMesh) {
+                currentDragMesh.material.emissive.setHex(0x000000);
+                if(currentDragBlockBody) {
+                    currentDragBlockBody.material = normalMaterial;
+                    currentDragBlockBody.angularDamping = 0.4;
+                }
+                currentDragMesh = null;
+            }
+            cleanUpPhysicsDrag();
+            document.body.style.cursor = 'default';
+            if (currentState === GameState.DRAGGING) {
+                currentState = GameState.IDLE;
+                controls.enabled = true;
+                updateStatusText("블록을 선택하세요");
+            }
+            if (fullReset) activeBlockId = null;
+        }
+
+        function enterStackingMode(body) {
+            currentState = GameState.STACKING;
+            controls.enabled = true;
+
+            body.collisionFilterGroup = 0;
+            body.collisionFilterMask = 0;
+
+            body.mass = 0;
+            body.type = CANNON.Body.KINEMATIC;
+            body.updateMassProperties();
+            body.velocity.set(0,0,0);
+            body.angularVelocity.set(0,0,0);
+
+            body.material = normalMaterial;
+            body.angularDamping = 0.4;
+
+            updateStatusText("타이밍을 맞춰 클릭!");
+            document.getElementById('phase-message').innerText = "타이밍 맞춰 클릭!";
+            document.getElementById('phase-message').classList.add('visible');
+            document.getElementById('rotate-btn').classList.add('visible');
+
+            selectedBlockOutline.visible = false;
+            if (currentDragMesh) currentDragMesh.material.emissive.setHex(0x00b0ff);
+
+            isStackingRotated = false;
+            dropShadowHelper.visible = true;
+            applyStackingTransform(body, 0);
+        }
+
+        window.toggleStackingRotation = function() {
+            if (currentState !== GameState.STACKING || !currentDragBlockBody) return;
+            isStackingRotated = !isStackingRotated;
+            currentDragBlockBody.velocity.set(0,0,0);
+            currentDragBlockBody.angularVelocity.set(0,0,0);
+        }
+
+        function applyStackingTransform(body, time) {
+            const stackY = (currentTopLayer * BLOCK_HEIGHT) + BLOCK_HEIGHT * 3 + 2;
+            const range = 4.5;
+            const speed = 2.5;
+            const offset = Math.sin(time * speed) * range;
+
+            const shape = body.shapes[0];
+            const isIntrinsicZLong = (shape.halfExtents.x < shape.halfExtents.z);
+
+            let wantZLong = (currentTopLayer % 2 === 0);
+            if (isStackingRotated) wantZLong = !wantZLong;
+
+            body.quaternion.set(0,0,0,1);
+
+            if (wantZLong) {
+                if (!isIntrinsicZLong) body.quaternion.setFromAxisAngle(new CANNON.Vec3(0,1,0), Math.PI/2);
+                else body.quaternion.setFromAxisAngle(new CANNON.Vec3(0,1,0), 0);
+
+                body.position.set(offset, stackY, 0);
+                dropShadowHelper.scale.set(BLOCK_WIDTH, BLOCK_DEPTH, 1);
+            } else {
+                if (isIntrinsicZLong) body.quaternion.setFromAxisAngle(new CANNON.Vec3(0,1,0), Math.PI/2);
+                else body.quaternion.setFromAxisAngle(new CANNON.Vec3(0,1,0), 0);
+
+                body.position.set(0, stackY, offset);
+                dropShadowHelper.scale.set(BLOCK_DEPTH, BLOCK_WIDTH, 1);
+            }
+
+            const landingY = currentTopLayer * BLOCK_HEIGHT + 0.1;
+            dropShadowHelper.position.set(body.position.x, landingY, body.position.z);
+        }
+
+        function updateStacking(time) {
+            if (!currentDragBlockBody) return;
+            applyStackingTransform(currentDragBlockBody, time);
+            currentDragBlockBody.velocity.set(0,0,0);
+            currentDragBlockBody.angularVelocity.set(0,0,0);
+        }
+
+        function updateArrow() {
+            if (currentState === GameState.DRAGGING && currentDragBlockBody && dragBody) {
+                const startPos = new CANNON.Vec3();
+                currentDragBlockBody.pointToWorldFrame(dragLocalPoint, startPos);
+
+                const endPos = dragBody.position;
+                const direction = new THREE.Vector3().subVectors(endPos, startPos);
+                const length = direction.length();
+
+                if (length > 0.1) {
+                    arrowHelper.visible = true;
+                    arrowHelper.position.copy(startPos);
+                    arrowHelper.setDirection(direction.normalize());
+                    const arrowLen = Math.min(length * 1.5, 15);
+                    arrowHelper.setLength(arrowLen, arrowLen * 0.2, arrowLen * 0.1);
+
+                    const intensity = Math.min(length / 8, 1.0);
+                    const color = new THREE.Color().setHSL(0.15 - (intensity * 0.15), 1.0, 0.5);
+                    arrowHelper.setColor(color);
+                } else {
+                    arrowHelper.visible = false;
+                }
+            } else {
+                arrowHelper.visible = false;
+            }
+        }
+
+        function dropStackingBlock() {
+            if (!currentDragBlockBody) return;
+
+            currentState = GameState.DROPPING;
+            document.getElementById('phase-message').classList.remove('visible');
+            document.getElementById('rotate-btn').classList.remove('visible');
+            updateStatusText("낙하 중...");
+            dropShadowHelper.visible = false;
+
+            const body = currentDragBlockBody;
+
+            body.collisionFilterGroup = GROUP_BLOCK;
+            body.collisionFilterMask = GROUP_BLOCK;
+
+            body.mass = BLOCK_MASS;
+            body.type = CANNON.Body.DYNAMIC;
+            body.updateMassProperties();
+
+            body.velocity.set(0, -10, 0);
+            body.angularDamping = 0.9;
+            body.wakeUp();
+
+            const mesh = meshes.find(m => m.userData.body === body);
+            if (mesh) mesh.userData.layer = currentTopLayer;
+
+            setTimeout(() => {
+                if (currentState === GameState.GAMEOVER) return;
+
+                if (body.position.y > 1.2) {
+                    score += 10;
+                    document.getElementById('score-value').innerText = score;
+                    showFloatText(body.position, "성공! (+10)", "success");
+                    body.angularDamping = 0.4;
+
+                    blocksInTopLayer++;
+                    if (blocksInTopLayer >= 3) {
+                        currentTopLayer++;
+                        blocksInTopLayer = 0;
+                    }
+
+                    if (currentDragMesh) {
+                        currentDragMesh.material.emissive.setHex(0x000000);
+                        currentDragMesh = null;
+                    }
+                    currentDragBlockBody = null;
+                    activeBlockId = null;
+                    currentState = GameState.IDLE;
+                    updateStatusText("블록을 선택하세요");
+                }
+            }, 1500);
+        }
+
+        function showFloatText(pos, text, type) {
+            _vec3.set(pos.x, pos.y, pos.z).project(camera);
+            const x = (_vec3.x * .5 + .5) * window.innerWidth;
+            const y = (-(_vec3.y * .5) + .5) * window.innerHeight;
+
+            const el = document.createElement('div');
+            el.className = 'float-msg ' + (type === 'warn' ? 'msg-warn' : 'msg-success');
+            el.innerText = text;
+            el.style.left = x + 'px';
+            el.style.top = y + 'px';
+            document.body.appendChild(el);
+            setTimeout(() => el.remove(), 1000);
+        }
+
+        function checkGameOver() {
+            if (currentState === GameState.GAMEOVER) return;
+            if (performance.now() - gameStartTime < 3000) return;
+
+            for (let i = 0; i < meshes.length; i++) {
+                const m = meshes[i];
+                const body = m.userData.body;
+
+                if (body === currentDragBlockBody && currentState !== GameState.DROPPING) continue;
+
+                if (m.userData.layer > 0) {
+                    if (m.position.y < BLOCK_HEIGHT * 0.9) {
+                        const dist = Math.sqrt(m.position.x**2 + m.position.z**2);
+                        if (dist > 6.0) {
+                            triggerGameOver("블록이 떨어졌어요!");
+                            return;
+                        }
+                        const localUp = new CANNON.Vec3(0,1,0);
+                        const worldUp = new CANNON.Vec3();
+                        body.quaternion.vmult(localUp, worldUp);
+                        if (worldUp.y < 0.8) {
+                            triggerGameOver("와르르 무너졌어요!");
+                            return;
+                        }
+                    }
+                    const distXZ = Math.sqrt(m.position.x**2 + m.position.z**2);
+                    if (distXZ > 12) {
+                        triggerGameOver("블록이 멀리 날아갔어요!");
+                        return;
+                    }
+                }
+            }
+        }
+
+        function triggerGameOver(reason) {
+            currentState = GameState.GAMEOVER;
+            document.getElementById('final-score').innerText = score;
+
+            const reasons = [
+                "욕심이 과했어요 😜", "손이 미끄러졌나요? 🧼", "와르르! 💥",
+                "중력은 못 이기죠 🍎", "아이고, 다 무너졌네 😂"
+            ];
+            const randomReason = reasons[Math.floor(Math.random() * reasons.length)];
+            document.getElementById('go-reason').innerText = randomReason;
+
+            const overlay = document.getElementById('game-over-overlay');
+            overlay.style.display = 'flex';
+            setTimeout(() => overlay.classList.add('visible'), 10);
+
+            controls.enabled = true;
+            controls.autoRotate = true;
+            document.getElementById('phase-message').classList.remove('visible');
+            document.getElementById('rotate-btn').classList.remove('visible');
+
+            dropShadowHelper.visible = false;
+        }
+
+        function onResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function updateMouse(event) {
+            const rect = renderer.domElement.getBoundingClientRect();
+            let clientX = event.clientX;
+            let clientY = event.clientY;
+
+            if(event.touches && event.touches.length > 0) {
+                clientX = event.touches[0].clientX;
+                clientY = event.touches[0].clientY;
+            }
+
+            mouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            mouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        }
+
+        function resetGame() {
+            controls.autoRotate = false;
+            document.getElementById('phase-message').classList.remove('visible');
+            document.getElementById('rotate-btn').classList.remove('visible');
+            dropShadowHelper.visible = false;
+            createTower(world.bodies[0].material);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = performance.now() / 1000;
+
+            if(currentState !== GameState.GAMEOVER) {
+                world.step(1/60);
+
+                updateArrow();
+
+                if (currentState === GameState.DRAGGING && currentDragBlockBody) {
+                    const b = currentDragBlockBody;
+                    const distSq = b.position.x*b.position.x + b.position.z*b.position.z;
+                    if (distSq > 144) {
+                         enterStackingMode(b);
+                         cleanUpPhysicsDrag();
+                    } else if (distSq > 2500) {
+                        cancelDrag(true);
+                    }
+
+                    if (currentDragMesh && grabBlockHighlight.visible) {
+                        grabBlockHighlight.position.copy(currentDragMesh.position);
+                        grabBlockHighlight.rotation.copy(currentDragMesh.rotation);
+                    }
+                }
+
+                if (currentState === GameState.STACKING) {
+                    updateStacking(time);
+                }
+
+                checkGameOver();
+            }
+
+            for(let i=0; i<meshes.length; i++) {
+                meshes[i].position.copy(bodies[i].position);
+                meshes[i].quaternion.copy(bodies[i].quaternion);
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        init();
+    </script>
+</body>
+</html>
